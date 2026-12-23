@@ -1,0 +1,6 @@
+{
+  "name": "TravelGo",
+  "description": "An all-in-one travel booking platform to search, filter, book, live-track, and manage buses, trains, flights, and hotels with email-only accounts and persistent database storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

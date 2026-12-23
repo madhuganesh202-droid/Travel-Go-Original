@@ -1,0 +1,225 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Hardened Helpers ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 254
+        && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$');
+    }
+
+    function isValidDateString(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'email', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && isValidEmail(data.email) && data.email == request.auth.token.email
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'userId', 'pnr', 'category', 'itemId', 'title', 'subtitle',
+          'origin', 'destination', 'travelDate', 'checkOutDate',
+          'passengers', 'seats', 'passengerNames', 'contactEmail',
+          'totalAmount', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'pnr', 'category', 'itemId', 'title', 'subtitle',
+          'origin', 'destination', 'travelDate', 'checkOutDate',
+          'passengers', 'seats', 'passengerNames', 'contactEmail',
+          'totalAmount', 'status', 'createdAt', 'updatedAt', 'cancelledAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid
+        && data.pnr is string && data.pnr.size() >= 9 && data.pnr.size() <= 12 && data.pnr.matches('^T[BTFH]-[A-F0-9]{6}$')
+        && data.category is string && data.category in ['bus', 'train', 'flight', 'hotel']
+        && isValidId(data.itemId) && data.itemId.size() <= 64
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.subtitle is string && data.subtitle.size() >= 2 && data.subtitle.size() <= 180
+        && data.origin is string && data.origin.size() >= 2 && data.origin.size() <= 80
+        && data.destination is string && data.destination.size() >= 2 && data.destination.size() <= 80
+        && isValidDateString(data.travelDate)
+        && data.checkOutDate is string && (data.checkOutDate.size() == 0 || isValidDateString(data.checkOutDate))
+        && data.passengers is int && data.passengers >= 1 && data.passengers <= 6
+        && data.seats is list && data.seats.size() <= 6
+        && (data.seats.size() == 0 || (data.seats[0] is string && data.seats[0].size() == 2 && data.seats[0].matches('^[A-F][1-4]$')))
+        && data.passengerNames is list && data.passengerNames.size() >= 1 && data.passengerNames.size() <= 6
+        && data.passengerNames[0] is string && data.passengerNames[0].size() >= 2 && data.passengerNames[0].size() <= 80
+        && isValidEmail(data.contactEmail) && data.contactEmail == request.auth.token.email
+        && data.totalAmount is int && data.totalAmount > 0 && data.totalAmount <= 10000000
+        && data.status is string && data.status in ['confirmed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('cancelledAt' in data) || data.cancelledAt is timestamp);
+    }
+
+    function isValidSeatLock(data, lockId) {
+      return data.keys().hasAll(['userId', 'bookingId', 'routeId', 'travelDate', 'seatCode', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'bookingId', 'routeId', 'travelDate', 'seatCode', 'createdAt'])
+        && data.userId is string && data.userId == request.auth.uid
+        && isValidId(data.bookingId)
+        && isValidId(data.routeId) && data.routeId.size() <= 64
+        && isValidDateString(data.travelDate)
+        && data.seatCode is string && data.seatCode.size() == 2 && data.seatCode.matches('^[A-F][1-4]$')
+        && lockId == data.routeId + '_' + data.travelDate + '_' + data.seatCode
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEmailLog(data) {
+      return data.keys().hasAll(['userId', 'bookingId', 'recipientEmail', 'subject', 'body', 'type', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'bookingId', 'recipientEmail', 'subject', 'body', 'type', 'createdAt'])
+        && data.userId is string && data.userId == request.auth.uid
+        && data.bookingId is string && data.bookingId.size() <= 128 && (data.bookingId.size() == 0 || isValidId(data.bookingId))
+        && isValidEmail(data.recipientEmail) && data.recipientEmail == request.auth.token.email
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 180
+        && data.body is string && data.body.size() >= 2 && data.body.size() <= 2000
+        && data.type is string && data.type in ['booking_confirmation', 'cancellation_alert', 'account_welcome']
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- /users/{userId} (PII Isolated, Owner Only) ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // ---------- /bookings/{bookingId} (Owner Only, Terminal State Locked) ----------
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().status == 'confirmed'
+        && !('cancelledAt' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && existing().userId == request.auth.uid
+        && existing().status == 'confirmed'
+        && incoming().userId == existing().userId
+        && incoming().pnr == existing().pnr
+        && incoming().category == existing().category
+        && incoming().itemId == existing().itemId
+        && incoming().title == existing().title
+        && incoming().subtitle == existing().subtitle
+        && incoming().origin == existing().origin
+        && incoming().destination == existing().destination
+        && incoming().travelDate == existing().travelDate
+        && incoming().checkOutDate == existing().checkOutDate
+        && incoming().passengers == existing().passengers
+        && incoming().seats == existing().seats
+        && incoming().passengerNames == existing().passengerNames
+        && incoming().contactEmail == existing().contactEmail
+        && incoming().totalAmount == existing().totalAmount
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action: Cancel booking (terminal transition)
+          incoming().status == 'cancelled'
+          && incoming().cancelledAt == request.time
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancelledAt', 'updatedAt'])
+        );
+
+      allow delete: if false;
+    }
+
+    // ---------- /seatLocks/{lockId} (Non-PII, Atomic with Booking) ----------
+    match /seatLocks/{lockId} {
+      allow get: if isValidId(lockId) && isSignedIn();
+      allow list: if isSignedIn()
+        && resource.data.routeId is string
+        && resource.data.travelDate is string
+        && resource.data.seatCode is string;
+
+      allow create: if isVerifiedUser()
+        && isValidId(lockId)
+        && isValidSeatLock(incoming(), lockId)
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/seatLocks/$(lockId))
+        && existsAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+        && getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.userId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'confirmed';
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(lockId)
+        && existing().userId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/bookings/$(existing().bookingId)).data.status == 'cancelled';
+    }
+
+    // ---------- /emailLogs/{logId} (Private, Immutable) ----------
+    match /emailLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidEmailLog(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+  }
+}

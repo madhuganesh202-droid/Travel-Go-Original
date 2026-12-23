@@ -1,0 +1,206 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #dcefff;
+    color: #0f172a;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: transparent;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Luminous light-color mixed sky canvas behind the 3D flight scene */
+.sky-pastel-motion {
+  background: linear-gradient(
+    135deg,
+    #d7f0ff 0%,
+    #e6faf5 26%,
+    #fff1e6 52%,
+    #ebe8ff 76%,
+    #b6dcff 100%
+  );
+}
+
+.sky-orb {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.sky-orb-sky {
+  width: 62vw;
+  height: 62vw;
+  max-width: 900px;
+  max-height: 900px;
+  top: -22%;
+  left: -14%;
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.42) 0%, rgba(186, 230, 253, 0.16) 48%, rgba(186, 230, 253, 0) 74%);
+  animation: orbDriftA 18s ease-in-out infinite alternate;
+}
+
+.sky-orb-peach {
+  width: 52vw;
+  height: 52vw;
+  max-width: 760px;
+  max-height: 760px;
+  top: -12%;
+  right: -10%;
+  background: radial-gradient(circle, rgba(254, 215, 170, 0.45) 0%, rgba(255, 237, 213, 0.18) 50%, rgba(255, 237, 213, 0) 74%);
+  animation: orbDriftB 22s ease-in-out infinite alternate;
+}
+
+.sky-orb-lavender {
+  width: 56vw;
+  height: 56vw;
+  max-width: 820px;
+  max-height: 820px;
+  bottom: -24%;
+  right: 8%;
+  background: radial-gradient(circle, rgba(196, 181, 253, 0.36) 0%, rgba(224, 231, 255, 0.16) 48%, rgba(224, 231, 255, 0) 74%);
+  animation: orbDriftC 20s ease-in-out infinite alternate;
+}
+
+.sky-orb-mint {
+  width: 48vw;
+  height: 48vw;
+  max-width: 700px;
+  max-height: 700px;
+  bottom: -18%;
+  left: 6%;
+  background: radial-gradient(circle, rgba(167, 243, 208, 0.34) 0%, rgba(204, 251, 241, 0.14) 50%, rgba(204, 251, 241, 0) 74%);
+  animation: orbDriftA 24s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes orbDriftA {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(4vw, 3vh, 0) scale(1.08);
+  }
+}
+
+@keyframes orbDriftB {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(-4vw, 4vh, 0) scale(0.95);
+  }
+}
+
+@keyframes orbDriftC {
+  from {
+    transform: translate3d(0, 0, 0) scale(0.98);
+  }
+  to {
+    transform: translate3d(-3vw, -3.5vh, 0) scale(1.06);
+  }
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-modal-in {
+  animation: modalFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes transportIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-transport-in {
+  animation: transportIn 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes viewIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-view-in {
+  animation: viewIn 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes iconPop {
+  0% {
+    transform: scale(0.82) rotate(-6deg);
+  }
+  65% {
+    transform: scale(1.12) rotate(2deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-icon-pop {
+  animation: iconPop 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-toast-in {
+  animation: slideInRight 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky-orb-sky,
+  .sky-orb-peach,
+  .sky-orb-lavender,
+  .sky-orb-mint,
+  .animate-modal-in,
+  .animate-transport-in,
+  .animate-view-in,
+  .animate-icon-pop,
+  .animate-toast-in {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
